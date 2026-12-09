@@ -136,7 +136,7 @@ export async function createDemoPayment({ studentId, allocationId, userId }) {
     const [existing] = await connection.query(
       `SELECT id, amount, reference_number, status, callback_due_at
          FROM payments
-        WHERE allocation_id = ? AND source = 'demo' AND status = 'pending'
+        WHERE allocation_id = ? AND source = 'demo'
         LIMIT 1`,
       [allocationId]
     );
@@ -172,7 +172,7 @@ export async function createDemoPayment({ studentId, allocationId, userId }) {
       const [existing] = await pool.query(
         `SELECT id, amount, reference_number, status, callback_due_at
            FROM payments
-          WHERE allocation_id = ? AND source = 'demo' AND status = 'pending'
+          WHERE allocation_id = ? AND source = 'demo'
           LIMIT 1`,
         [allocationId]
       );
