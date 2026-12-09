@@ -4,7 +4,16 @@ import { getActivityReport, getDashboardSummary, getOccupancyReport } from '../s
 
 const router = Router();
 const reportingRoles = allowRoles('superadmin', 'admin');
-const validDate = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z'));
+const validDate = value => {
+  if (typeof value !== 'string') return false;
+  const match = value.match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+};
 
 function reportRange(query) {
   const today = new Date().toISOString().slice(0, 10);
