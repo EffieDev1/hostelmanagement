@@ -23,6 +23,7 @@ export default function ApplicationsPage() {
   const isStudent = user?.role === 'student';
   const [applications, setApplications] = useState<Application[]>([]);
   const [hostels, setHostels] = useState<Hostel[]>([]);
+  const [studentGender, setStudentGender] = useState<'male' | 'female' | 'unspecified'>('unspecified');
   const [preferredHostel, setPreferredHostel] = useState('');
   const [notes, setNotes] = useState('');
   const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
@@ -33,8 +34,8 @@ export default function ApplicationsPage() {
   const [notice, setNotice] = useState('');
 
   const eligibleHostels = useMemo(() => hostels.filter(hostel =>
-    hostel.is_active && (hostel.gender_policy === 'mixed' || hostel.gender_policy === (user as any)?.gender)
-  ), [hostels, user]);
+    hostel.is_active && (hostel.gender_policy === 'mixed' || hostel.gender_policy === studentGender)
+  ), [hostels, studentGender]);
 
   async function load() {
     setLoading(true);
@@ -42,10 +43,13 @@ export default function ApplicationsPage() {
     try {
       const params = filter === 'all' ? {} : { status: filter };
       const requests = [api.get('/applications', { params })];
-      if (isStudent) requests.push(api.get('/hostels'));
+      if (isStudent) requests.push(api.get('/hostels'), api.get('/students/me'));
       const responses = await Promise.all(requests);
       setApplications(responses[0].data as Application[]);
-      if (isStudent) setHostels(responses[1].data as Hostel[]);
+      if (isStudent) {
+        setHostels(responses[1].data as Hostel[]);
+        setStudentGender(responses[2].data.gender as 'male' | 'female' | 'unspecified');
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Unable to load applications.');
     } finally {
