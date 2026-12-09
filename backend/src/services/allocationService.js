@@ -122,6 +122,7 @@ export async function bookRoom({ userId, studentId, roomId, idempotencyKey }) {
   const connection = await pool.getConnection();
   const hash = requestHash(roomId);
   try {
+    await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await connection.beginTransaction();
 
     // This unique insert serializes retries of the same user/key pair.
@@ -175,6 +176,7 @@ export async function bookRoom({ userId, studentId, roomId, idempotencyKey }) {
 export async function allocateApprovedApplication({ studentId, roomId, applicationId, allocatedBy }) {
   const connection = await pool.getConnection();
   try {
+    await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await connection.beginTransaction();
     const result = await prepareAllocation(connection, {
       studentId,
@@ -215,6 +217,7 @@ export async function listAllocations({ role, userId }) {
 export async function endAllocation(allocationId) {
   const connection = await pool.getConnection();
   try {
+    await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await connection.beginTransaction();
     const [initialRows] = await connection.query(
       'SELECT room_id FROM allocations WHERE id = ?',
