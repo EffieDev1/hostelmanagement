@@ -35,7 +35,7 @@ async function setup() {
     hostelId = hostel.insertId;
 
     const [room] = await connection.query(
-      "INSERT INTO rooms (hostel_id, room_number, capacity, status) VALUES (?, 'REPORT-1', 3, 'available')",
+      "INSERT INTO rooms (hostel_id, room_number, capacity, price, status) VALUES (?, 'REPORT-1', 3, 2400.00, 'available')",
       [hostelId]
     );
     roomId = room.insertId;
@@ -47,7 +47,7 @@ async function setup() {
     applicationId = application.insertId;
 
     const [allocation] = await connection.query(
-      "INSERT INTO allocations (student_id, room_id, allocated_by, status) VALUES (?, ?, ?, 'active')",
+      "INSERT INTO allocations (student_id, room_id, allocated_by, room_price, status) VALUES (?, ?, ?, 2400.00, 'active')",
       [studentId, roomId, userId]
     );
     allocationId = allocation.insertId;
@@ -101,6 +101,7 @@ async function main() {
   assert.equal(studentSummary.payments.verifiedAmount, 1234.5);
   assert.equal(studentSummary.payments.pendingAmount, 500);
   assert.equal(studentSummary.activeAllocation.room_number, 'REPORT-1');
+  assert.equal(Number(studentSummary.activeAllocation.room_price), 2400);
   assert.equal('recentPayments' in studentSummary, false, 'Student summary must not include institution-wide recent payments');
 
   const adminSummary = await getDashboardSummary({ role: 'admin', userId, studentId: null });
@@ -112,6 +113,9 @@ async function main() {
   assert.equal(adminSummary.availableBeds, 2);
   assert.equal(adminSummary.occupancyByHostel[0].totalBeds, 3);
   assert.equal(adminSummary.occupancyByHostel[0].occupiedBeds, 1);
+  assert.equal(adminSummary.occupancyByHostel[0].averageBedPrice, 2400);
+  assert.equal(adminSummary.occupancyByHostel[0].fullCapacityValue, 7200);
+  assert.equal(adminSummary.occupancyByHostel[0].allocatedBedValue, 2400);
 
   const occupancy = await getOccupancyReport();
   const hostelOccupancy = occupancy.find(row => Number(row.id) === Number(hostelId));
@@ -120,6 +124,9 @@ async function main() {
   assert.equal(hostelOccupancy.occupied_beds, 1);
   assert.equal(hostelOccupancy.available_beds, 2);
   assert.equal(hostelOccupancy.occupancy_rate, 33.33);
+  assert.equal(hostelOccupancy.average_bed_price, 2400);
+  assert.equal(hostelOccupancy.full_capacity_value, 7200);
+  assert.equal(hostelOccupancy.allocated_bed_value, 2400);
 
   const [[todayRow]] = await pool.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS today");
   const report = await getActivityReport({ from: todayRow.today, to: todayRow.today });
