@@ -39,12 +39,12 @@ async function prepareAllocation(connection, { studentId, roomId, allocatedBy, a
   let applications;
   if (applicationId === null) {
     [applications] = await connection.query(
-      "SELECT id, preferred_hostel_id FROM applications WHERE student_id = ? AND status = 'approved' ORDER BY reviewed_at DESC, created_at DESC LIMIT 1 FOR UPDATE",
+      "SELECT id, preferred_hostel_id FROM applications WHERE student_id = ? AND status = 'approved' ORDER BY id DESC LIMIT 1",
       [studentId]
     );
   } else {
     [applications] = await connection.query(
-      "SELECT id, preferred_hostel_id FROM applications WHERE id = ? AND student_id = ? AND status = 'approved' FOR UPDATE",
+      "SELECT id, preferred_hostel_id FROM applications WHERE id = ? AND student_id = ? AND status = 'approved'",
       [applicationId, studentId]
     );
   }
