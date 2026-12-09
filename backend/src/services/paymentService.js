@@ -11,12 +11,6 @@ export function isDemoPaymentEnabled() {
   return process.env.NODE_ENV !== 'production' && process.env.DEMO_PAYMENT_ENABLED === 'true';
 }
 
-function getDemoPaymentAmount() {
-  const amount = Number(process.env.DEMO_PAYMENT_AMOUNT || 1000);
-  if (!Number.isFinite(amount) || amount <= 0) throw httpError(503, 'The configured demo payment amount is invalid');
-  return amount;
-}
-
 function getDemoCallbackDelay() {
   const delay = Number(process.env.DEMO_PAYMENT_CALLBACK_DELAY_SECONDS || 3);
   if (!Number.isInteger(delay) || delay < 1 || delay > 60) {
@@ -105,13 +99,12 @@ export async function createDemoPayment({ studentId, allocationId, userId }) {
   if (!isDemoPaymentEnabled()) {
     throw httpError(403, 'Demo payments are disabled. Enable them only in a non-production environment.');
   }
-  const amount = getDemoPaymentAmount();
   const delaySeconds = getDemoCallbackDelay();
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
     const [allocations] = await connection.query(
-      `SELECT a.id
+      `SELECT a.id, a.room_id, a.room_price
          FROM allocations a
          JOIN students s ON s.id = a.student_id
         WHERE a.id = ? AND a.student_id = ? AND s.user_id = ? AND a.status = 'active'
@@ -121,6 +114,24 @@ export async function createDemoPayment({ studentId, allocationId, userId }) {
     if (!allocations[0]) {
       await connection.rollback();
       throw httpError(404, 'An active room allocation belonging to this student is required');
+    }
+
+    // New allocations retain the agreed rate. Legacy allocations without a snapshot
+    // adopt the room's current rate the first time a demo payment is started.
+    let amount = allocations[0].room_price === null ? null : Number(allocations[0].room_price);
+    if (amount === null) {
+      const [roomRows] = await connection.query('SELECT price FROM rooms WHERE id = ?', [allocations[0].room_id]);
+      amount = Number(roomRows[0]?.price || 0);
+      if (amount > 0) {
+        await connection.query(
+          'UPDATE allocations SET room_price = ? WHERE id = ? AND room_price IS NULL',
+          [amount, allocationId]
+        );
+      }
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      await connection.rollback();
+      throw httpError(409, 'The room does not have a valid price. Contact the accommodation office.');
     }
     const [existing] = await connection.query(
       `SELECT id, amount, reference_number, status, callback_due_at
