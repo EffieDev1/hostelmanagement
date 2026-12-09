@@ -1,1 +1,88 @@
-import {Router} from 'express';import pool from '../config/db.js';import {allowRoles} from '../middleware/roleMiddleware.js';const router=Router();router.get('/',async(req,res,next)=>{try{const [rows]=await pool.query(`SELECT rm.*,h.name hostel_name,COALESCE(a.occupied,0) occupied,rm.capacity-COALESCE(a.occupied,0) available_beds FROM rooms rm JOIN hostels h ON h.id=rm.hostel_id LEFT JOIN (SELECT room_id,COUNT(*) occupied FROM allocations WHERE status='active' GROUP BY room_id) a ON a.room_id=rm.id ORDER BY h.name,rm.room_number`);res.json(rows);}catch(error){next(error);}});router.post('/',allowRoles('superadmin','admin'),async(req,res,next)=>{try{const {hostel_id,room_number,floor,capacity}=req.body;if(!Number.isInteger(Number(capacity))||Number(capacity)<1)return res.status(400).json({message:'Room capacity must be a positive integer'});const [result]=await pool.query('INSERT INTO rooms(hostel_id,room_number,floor,capacity) VALUES(?,?,?,?)',[hostel_id,room_number,floor||null,capacity]);res.status(201).json({id:result.insertId});}catch(error){next(error);}});export default router;
+import {Router} from 'express';
+import pool from '../config/db.js';
+import {allowRoles} from '../middleware/roleMiddleware.js';
+
+const router=Router();
+const managementRoles=allowRoles('superadmin','admin');
+const roomSelect=`SELECT rm.id,rm.hostel_id,rm.room_number,rm.floor,rm.capacity,rm.status,rm.created_at,h.name AS hostel_name,h.code AS hostel_code,h.gender_policy,
+ COALESCE(occupied.occupied,0) AS occupied,
+ CASE WHEN rm.status='available' THEN GREATEST(rm.capacity-COALESCE(occupied.occupied,0),0) ELSE 0 END AS available_beds
+ FROM rooms rm JOIN hostels h ON h.id=rm.hostel_id
+ LEFT JOIN (SELECT room_id,COUNT(*) AS occupied FROM allocations WHERE status='active' GROUP BY room_id) occupied ON occupied.room_id=rm.id`;
+
+router.get('/',async(req,res,next)=>{
+ try{
+  const conditions=[];const params=[];
+  if(req.user.role==='student')conditions.push('h.is_active=1');
+  if(req.query.hostel_id){conditions.push('rm.hostel_id=?');params.push(req.query.hostel_id);}
+  if(req.query.status&&['available','maintenance'].includes(req.query.status)){conditions.push('rm.status=?');params.push(req.query.status);}
+  if(req.query.available_only==='true')conditions.push("rm.status='available' AND rm.capacity>COALESCE(occupied.occupied,0)");
+  const where=conditions.length?' WHERE '+conditions.join(' AND '):'';
+  const [rows]=await pool.query(`${roomSelect}${where} ORDER BY h.name,rm.room_number`,params);
+  res.json(rows);
+ }catch(error){next(error);}
+});
+
+router.get('/:id',async(req,res,next)=>{
+ try{
+  const studentFilter=req.user.role==='student'?' AND h.is_active=1':'';
+  const [rows]=await pool.query(`${roomSelect} WHERE rm.id=?${studentFilter} LIMIT 1`,[req.params.id]);
+  if(!rows[0])return res.status(404).json({message:'Room not found'});
+  res.json(rows[0]);
+ }catch(error){next(error);}
+});
+
+router.post('/',managementRoles,async(req,res,next)=>{
+ try{
+  const {hostel_id,room_number,floor,capacity}=req.body||{};
+  const numericCapacity=Number(capacity);
+  if(!hostel_id||typeof room_number!=='string'||!room_number.trim()||!Number.isInteger(numericCapacity)||numericCapacity<1||numericCapacity>255)return res.status(400).json({message:'Hostel, room number and a valid capacity (1–255) are required'});
+  const [[hostel]]=await pool.query('SELECT id,is_active FROM hostels WHERE id=?',[hostel_id]);
+  if(!hostel)return res.status(404).json({message:'Hostel not found'});
+  if(!hostel.is_active)return res.status(409).json({message:'Rooms cannot be added to an inactive hostel'});
+  const [result]=await pool.query('INSERT INTO rooms(hostel_id,room_number,floor,capacity) VALUES(?,?,?,?)',[hostel_id,room_number.trim(),typeof floor==='string'?floor.trim()||null:null,numericCapacity]);
+  res.status(201).json({id:result.insertId,message:'Room created successfully'});
+ }catch(error){if(error.code==='ER_DUP_ENTRY')return res.status(409).json({message:'That room number already exists in this hostel'});next(error);}
+});
+
+router.put('/:id',managementRoles,async(req,res,next)=>{
+ const connection=await pool.getConnection();
+ try{
+  const {hostel_id,room_number,floor,capacity}=req.body||{};const numericCapacity=Number(capacity);
+  if(!hostel_id||typeof room_number!=='string'||!room_number.trim()||!Number.isInteger(numericCapacity)||numericCapacity<1||numericCapacity>255)return res.status(400).json({message:'Hostel, room number and a valid capacity (1–255) are required'});
+  await connection.beginTransaction();
+  const [[room]]=await connection.query('SELECT * FROM rooms WHERE id=? FOR UPDATE',[req.params.id]);
+  if(!room){await connection.rollback();return res.status(404).json({message:'Room not found'});}
+  const [[occupied]]=await connection.query("SELECT COUNT(*) AS total FROM allocations WHERE room_id=? AND status='active'",[room.id]);
+  if(numericCapacity<occupied.total){await connection.rollback();return res.status(409).json({message:`Capacity cannot be lower than the ${occupied.total} current occupants`});}
+  const [[hostel]]=await connection.query('SELECT id,is_active FROM hostels WHERE id=?',[hostel_id]);
+  if(!hostel||!hostel.is_active){await connection.rollback();return res.status(400).json({message:'Select an active hostel'});}
+  await connection.query('UPDATE rooms SET hostel_id=?,room_number=?,floor=?,capacity=? WHERE id=?',[hostel_id,room_number.trim(),typeof floor==='string'?floor.trim()||null:null,numericCapacity,room.id]);
+  await connection.commit();res.json({success:true,message:'Room updated successfully'});
+ }catch(error){await connection.rollback();if(error.code==='ER_DUP_ENTRY')return res.status(409).json({message:'That room number already exists in this hostel'});next(error);}finally{connection.release();}
+});
+
+router.patch('/:id/status',managementRoles,async(req,res,next)=>{
+ const connection=await pool.getConnection();
+ try{
+  const {status}=req.body||{};if(!['available','maintenance'].includes(status))return res.status(400).json({message:'Invalid room status'});
+  await connection.beginTransaction();
+  const [[room]]=await connection.query('SELECT id FROM rooms WHERE id=? FOR UPDATE',[req.params.id]);
+  if(!room){await connection.rollback();return res.status(404).json({message:'Room not found'});}
+  if(status==='maintenance'){const [[occupied]]=await connection.query("SELECT COUNT(*) AS total FROM allocations WHERE room_id=? AND status='active'",[room.id]);if(occupied.total>0){await connection.rollback();return res.status(409).json({message:'A room with current occupants cannot be marked for maintenance'});}}
+  await connection.query('UPDATE rooms SET status=? WHERE id=?',[status,room.id]);await connection.commit();res.json({success:true,message:'Room status updated'});
+ }catch(error){await connection.rollback();next(error);}finally{connection.release();}
+});
+
+router.delete('/:id',managementRoles,async(req,res,next)=>{
+ const connection=await pool.getConnection();
+ try{
+  await connection.beginTransaction();const [[room]]=await connection.query('SELECT id FROM rooms WHERE id=? FOR UPDATE',[req.params.id]);
+  if(!room){await connection.rollback();return res.status(404).json({message:'Room not found'});}
+  const [[history]]=await connection.query('SELECT COUNT(*) AS total FROM allocations WHERE room_id=?',[room.id]);
+  if(history.total>0){await connection.rollback();return res.status(409).json({message:'This room has allocation history. Mark it for maintenance instead of deleting it.'});}
+  await connection.query('DELETE FROM rooms WHERE id=?',[room.id]);await connection.commit();res.json({success:true,message:'Room deleted'});
+ }catch(error){await connection.rollback();next(error);}finally{connection.release();}
+});
+
+export default router;

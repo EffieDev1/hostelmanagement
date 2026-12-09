@@ -19,7 +19,7 @@ router.post('/register',async(req,res,next)=>{
  const {fullName,email,password,admissionNumber,phone,course,studyYear,gender}=req.body||{};
  if(typeof fullName!=='string'||!fullName.trim()||typeof email!=='string'||!email.trim()||typeof password!=='string'||typeof admissionNumber!=='string'||!admissionNumber.trim())return res.status(400).json({message:'Full name, email, password and admission number are required'});
  if(password.length<12)return res.status(400).json({message:'Password must contain at least 12 characters'});
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return res.status(400).json({message:'Enter a valid email address'});
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({message:'Enter a valid email address'});
  if((phone!==undefined&&typeof phone!=='string')||(course!==undefined&&typeof course!=='string'))return res.status(400).json({message:'Phone and course must be text values'});
  const year=studyYear===undefined||studyYear===null||studyYear===''?null:Number(studyYear);if(year!==null&&(!Number.isInteger(year)||year<1||year>12))return res.status(400).json({message:'Study year must be a number between 1 and 12'});
  const connection=await pool.getConnection();
