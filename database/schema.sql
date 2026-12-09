@@ -26,6 +26,7 @@ CREATE TABLE payments (
   callback_due_at DATETIME NULL,
   callback_reference VARCHAR(100) NULL UNIQUE,
   callback_processed_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   pending_demo_allocation_id BIGINT UNSIGNED
     GENERATED ALWAYS AS (
       CASE WHEN source = 'demo' AND status = 'pending' AND allocation_id IS NOT NULL
