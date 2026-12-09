@@ -93,6 +93,15 @@ Administrators and superadmins can record payments received by bank transfer, mo
 
 The demo flow does not contact a payment provider, charge an account or transfer money. Set `DEMO_PAYMENT_ENABLED=true` only for local development. The backend forcibly disables it when `NODE_ENV=production`, even if the flag is mistakenly enabled. Configure `DEMO_PAYMENT_AMOUNT` and `DEMO_PAYMENT_CALLBACK_DELAY_SECONDS`. A unique database key prevents multiple pending demo payments for the same allocation. Do not use demo verification for real payments; production verification must use a trusted payment institution or staff reconciliation.
 
+
+## Dashboards and reporting
+
+- `GET /api/dashboard/summary` — role-aware live dashboard. Students receive only their own application, allocation and payment statistics. Administrators and superadmins receive student totals, active hostel/room capacity, current occupancy, application queue counts, payment totals, recent payments and a recent monthly payment trend.
+- `GET /api/dashboard/reports` — admin/superadmin-only payment and application report. Supports `from` and `to` query parameters in `YYYY-MM-DD` format (defaults to the current month; maximum range is 366 days).
+- `GET /api/dashboard/reports/occupancy` — admin/superadmin-only current occupancy by active hostel, with room count, total beds, occupied beds, available beds and occupancy percentage.
+
+The reporting page includes date filters and CSV export. Historical payment/application activity is grouped by record creation date. Hostel occupancy is explicitly a current snapshot; it is not presented as historical occupancy. Student dashboard queries are scoped to the authenticated student's own profile and do not return institution-wide statistics.
+
 ## Development sequence
 
 1. Authentication and user management. **Implemented.**
@@ -100,4 +109,4 @@ The demo flow does not contact a payment provider, charge an account or transfer
 3. Student registration, profiles and applications. **Implemented.**
 4. Room allocation and booking with capacity checks and idempotency. **Implemented.**
 5. Payment management and verification. **Implemented.**
-6. Dashboards and reports.
+6. Dashboards and reports. **Implemented.**
