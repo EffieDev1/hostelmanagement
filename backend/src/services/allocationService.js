@@ -97,8 +97,8 @@ async function prepareAllocation(connection, { studentId, roomId, allocatedBy, a
   }
 
   const [inserted] = await connection.query(
-    'INSERT INTO allocations (student_id, room_id, allocated_by) VALUES (?, ?, ?)',
-    [studentId, roomId, allocatedBy]
+    'INSERT INTO allocations (student_id, room_id, allocated_by, room_price) VALUES (?, ?, ?, ?)',
+    [studentId, roomId, allocatedBy, roomPrice]
   );
   await connection.query(
     "UPDATE applications SET status = 'allocated' WHERE id = ? AND status = 'approved'",
@@ -113,6 +113,7 @@ async function prepareAllocation(connection, { studentId, roomId, allocatedBy, a
       room_id: Number(room.id),
       room_number: room.room_number,
       hostel_name: hostel.name,
+      room_price: roomPrice,
       status: 'active'
     }
   };
