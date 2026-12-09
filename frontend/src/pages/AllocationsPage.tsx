@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 
 type Room = {
   id: number; hostel_id: number; hostel_name: string; hostel_code: string;
-  room_number: string; floor: string | null; capacity: number; occupied: number;
+  room_number: string; floor: string | null; capacity: number; price: number; occupied: number;
   available_beds: number; status: 'available' | 'maintenance';
 };
 type Application = {
@@ -16,8 +16,10 @@ type Application = {
 type Allocation = {
   id: number; student_id: number; room_id: number; student_name: string;
   admission_number: string; room_number: string; hostel_name: string;
-  allocated_at: string; end_date: string | null; status: 'active' | 'completed' | 'cancelled';
+  allocated_at: string; room_price: number; end_date: string | null; status: 'active' | 'completed' | 'cancelled';
 };
+
+function money(value: number) { return 'KES ' + Number(value || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
 function dateLabel(value: string) {
   const date = new Date(value);
@@ -147,7 +149,7 @@ export default function AllocationsPage() {
             <section className="mt-6 rounded-2xl border border-emerald-200 bg-white p-6">
               <div className="flex items-center gap-2 text-emerald-700"><Home size={20} /><span className="text-sm font-semibold">Your active room</span></div>
               <h2 className="mt-3 text-2xl font-bold">{activeAllocation.hostel_name} · Room {activeAllocation.room_number}</h2>
-              <p className="mt-2 text-sm text-slate-500">Allocated {dateLabel(activeAllocation.allocated_at)}.</p>
+              <p className="mt-2 text-sm text-slate-500">Allocated {dateLabel(activeAllocation.allocated_at)}.</p><p className="mt-2 text-sm font-semibold text-slate-700">Room price per bed: {money(activeAllocation.room_price)}</p>
             </section>
           ) : (
             <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
@@ -170,7 +172,7 @@ export default function AllocationsPage() {
                     <div className="flex items-start justify-between"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><BedDouble size={20} /></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">{room.available_beds} bed(s) available</span></div>
                     <h3 className="mt-4 text-lg font-bold">{room.hostel_name} · {room.room_number}</h3>
                     <p className="mt-1 text-sm text-slate-500">{room.hostel_code}{room.floor ? ' · Floor ' + room.floor : ''}</p>
-                    <p className="mt-3 text-sm text-slate-600">Capacity: {room.capacity} · Occupied: {room.occupied}</p>
+                    <p className="mt-3 text-sm text-slate-600">Capacity: {room.capacity} beds · Occupied: {room.occupied}</p><p className="mt-2 text-sm font-bold text-blue-700">{money(room.price)} per student / bed</p>
                     <button disabled={saving || !approvedApplications.length || Boolean(activeAllocation)} onClick={() => void book(room)} className="mt-5 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{activeAllocation ? 'Already allocated' : !approvedApplications.length ? 'Approval required' : saving ? 'Booking…' : 'Book this room'}</button>
                   </article>
                 ))}
@@ -197,7 +199,7 @@ export default function AllocationsPage() {
               <label className="text-sm font-medium">Available room
                 <select required value={selectedRoom} onChange={e => setSelectedRoom(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3">
                   <option value="">Select a room</option>
-                  {rooms.filter(room => room.status === 'available' && room.available_beds > 0).map(room => <option key={room.id} value={room.id}>{room.hostel_name} · {room.room_number} · {room.available_beds} bed(s)</option>)}
+                  {rooms.filter(room => room.status === 'available' && room.available_beds > 0).map(room => <option key={room.id} value={room.id}>{room.hostel_name} · {room.room_number} · {room.available_beds} bed(s) · {money(room.price)}</option>)}
                 </select>
               </label>
             </div>
@@ -213,11 +215,11 @@ export default function AllocationsPage() {
         ) : (
           <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-slate-100 text-slate-600"><tr>{!isStudent && <th className="p-4">Student</th>}<th className="p-4">Hostel</th><th className="p-4">Room</th><th className="p-4">Allocated</th><th className="p-4">Status</th>{!isStudent && <th className="p-4">Action</th>}</tr></thead>
+              <thead className="bg-slate-100 text-slate-600"><tr>{!isStudent && <th className="p-4">Student</th>}<th className="p-4">Hostel</th><th className="p-4">Room</th><th className="p-4">Price / bed</th><th className="p-4">Allocated</th><th className="p-4">Status</th>{!isStudent && <th className="p-4">Action</th>}</tr></thead>
               <tbody>{allocations.map(allocation => (
                 <tr key={allocation.id} className="border-t border-slate-100">
                   {!isStudent && <td className="p-4"><div className="font-semibold">{allocation.student_name}</div><div className="text-xs text-slate-500">{allocation.admission_number}</div></td>}
-                  <td className="p-4">{allocation.hostel_name}</td><td className="p-4">{allocation.room_number}</td>
+                  <td className="p-4">{allocation.hostel_name}</td><td className="p-4">{allocation.room_number}</td><td className="p-4 font-semibold">{money(allocation.room_price)}</td>
                   <td className="p-4">{dateLabel(allocation.allocated_at)}</td>
                   <td className="p-4"><span className={'rounded-full px-3 py-1 text-xs font-semibold capitalize ' + (allocation.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600')}>{allocation.status}</span></td>
                   {!isStudent && <td className="p-4">{allocation.status === 'active' && <button disabled={saving} onClick={() => void end(allocation)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">End allocation</button>}</td>}
