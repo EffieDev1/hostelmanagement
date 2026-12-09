@@ -55,7 +55,7 @@ async function prepareAllocation(connection, { studentId, roomId, allocatedBy, a
 
   // Every allocation path locks the same room row before checking occupancy.
   const [rooms] = await connection.query(
-    'SELECT id, hostel_id, room_number, capacity, status FROM rooms WHERE id = ? FOR UPDATE',
+    'SELECT id, hostel_id, room_number, capacity, price, status FROM rooms WHERE id = ? FOR UPDATE',
     [roomId]
   );
   const room = rooms[0];
@@ -69,7 +69,7 @@ async function prepareAllocation(connection, { studentId, roomId, allocatedBy, a
   );
   const hostel = hostels[0];
   if (!hostel || !hostel.is_active) return { status: 409, body: { message: 'The hostel is inactive and cannot receive allocations' } };
-  if (room.status !== 'available') return { status: 409, body: { message: 'This room is not available for allocation' } };
+  if (room.status !== 'available') return { status: 409, body: { message: 'This room is not available for allocation' } };\n  const roomPrice = Number(room.price);\n  if (!Number.isFinite(roomPrice) || roomPrice <= 0) return { status: 409, body: { message: 'The room must have a valid price configured before it can be allocated' } };
 
   if (hostel.gender_policy !== 'mixed' && hostel.gender_policy !== student.gender) {
     return { status: 403, body: { message: 'This room does not match the hostel accommodation policy on your student profile' } };
@@ -209,7 +209,7 @@ export async function listAllocations({ role, userId }) {
     params.push(userId);
   }
   const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
-  const sql = "SELECT a.id, a.student_id, a.room_id, a.allocated_by, a.allocated_at, a.end_date, a.status, s.admission_number, u.full_name AS student_name, rm.room_number, rm.floor, h.name AS hostel_name FROM allocations a JOIN students s ON s.id = a.student_id JOIN users u ON u.id = s.user_id JOIN rooms rm ON rm.id = a.room_id JOIN hostels h ON h.id = rm.hostel_id " + where + " ORDER BY CASE WHEN a.status = 'active' THEN 0 ELSE 1 END, a.allocated_at DESC";
+  const sql = "SELECT a.id, a.student_id, a.room_id, a.allocated_by, a.allocated_at, a.end_date, a.status, s.admission_number, u.full_name AS student_name, rm.room_number, rm.floor, COALESCE(a.room_price, rm.price) AS room_price, h.name AS hostel_name FROM allocations a JOIN students s ON s.id = a.student_id JOIN users u ON u.id = s.user_id JOIN rooms rm ON rm.id = a.room_id JOIN hostels h ON h.id = rm.hostel_id " + where + " ORDER BY CASE WHEN a.status = 'active' THEN 0 ELSE 1 END, a.allocated_at DESC";
   const [rows] = await pool.query(sql, params);
   return rows;
 }
