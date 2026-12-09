@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { BedDouble, RefreshCw, Home, ClipboardCheck } from 'lucide-react';
 import { api } from '../services/api';
@@ -83,7 +83,7 @@ export default function AllocationsPage() {
     }
   }
 
-  async function assign(event: React.FormEvent) {
+  async function assign(event: FormEvent) {
     event.preventDefault();
     const application = approvedApplications.find(item => String(item.id) === selectedApplication);
     if (!application || !selectedRoom) {

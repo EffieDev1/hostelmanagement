@@ -199,7 +199,7 @@ export async function listAllocations({ role, userId }) {
     params.push(userId);
   }
   const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
-  const sql = 'SELECT a.id, a.student_id, a.room_id, a.allocated_by, a.allocated_at, a.end_date, a.status, s.admission_number, u.full_name AS student_name, rm.room_number, rm.floor, h.name AS hostel_name FROM allocations a JOIN students s ON s.id = a.student_id JOIN users u ON u.id = s.user_id JOIN rooms rm ON rm.id = a.room_id JOIN hostels h ON h.id = rm.hostel_id ' + where + ' ORDER BY CASE WHEN a.status = \\'active\\' THEN 0 ELSE 1 END, a.allocated_at DESC';
+  const sql = "SELECT a.id, a.student_id, a.room_id, a.allocated_by, a.allocated_at, a.end_date, a.status, s.admission_number, u.full_name AS student_name, rm.room_number, rm.floor, h.name AS hostel_name FROM allocations a JOIN students s ON s.id = a.student_id JOIN users u ON u.id = s.user_id JOIN rooms rm ON rm.id = a.room_id JOIN hostels h ON h.id = rm.hostel_id " + where + " ORDER BY CASE WHEN a.status = 'active' THEN 0 ELSE 1 END, a.allocated_at DESC";
   const [rows] = await pool.query(sql, params);
   return rows;
 }

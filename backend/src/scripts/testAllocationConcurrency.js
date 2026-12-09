@@ -105,7 +105,7 @@ async function main() {
     userId: testUserIds[index],
     studentId,
     roomId: testRoomId,
-    idempotencyKey: 'race-test-key-' + index + '-' + Date.now()
+    idempotencyKey: 'race-test-key-' + index + '-' + testRunStamp
   })));
 
   const successful = attempts.filter(result => result.status === 201);
