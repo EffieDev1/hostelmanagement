@@ -41,7 +41,7 @@ async function createTestData() {
     testHostelId = hostelResult.insertId;
 
     const [roomResult] = await connection.query(
-      "INSERT INTO rooms (hostel_id, room_number, capacity, status) VALUES (?, 'RACE-1', 1, 'available')",
+      "INSERT INTO rooms (hostel_id, room_number, capacity, price, status) VALUES (?, 'RACE-1', 1, 2750.50, 'available')",
       [testHostelId]
     );
     testRoomId = roomResult.insertId;
@@ -126,6 +126,7 @@ async function main() {
     roomId: testRoomId,
     idempotencyKey: 'race-test-key-' + winnerIndex + '-' + testRunStamp
   });
+  assert.equal(successful[0].body.room_price, 2750.5, 'Booking should store the room configured bed price');
   assert.equal(replay.status, 201, 'Retry should return the original successful response');
   assert.equal(replay.replayed, true, 'Retry should be marked as a replay');
   assert.deepEqual(replay.body, successful[0].body, 'Retry should return the same booking result');
