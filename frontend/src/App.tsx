@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, Link, useNavigate } from 'react-router-dom';
-import { Building2, BedDouble, ClipboardList, CreditCard, LayoutDashboard, LogOut, ShieldCheck, Users, UserRoundCog, UserRound } from 'lucide-react';
+import { Building2, BedDouble, ClipboardList, CreditCard, LayoutDashboard, LogOut, ShieldCheck, Users, UserRoundCog, UserRound, DoorOpen } from 'lucide-react';
 import { useAuth, type UserRole } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
@@ -11,11 +11,13 @@ import RoomsPage from './pages/RoomsPage';
 import StudentsPage from './pages/StudentsPage';
 import StudentProfilePage from './pages/StudentProfilePage';
 import ApplicationsPage from './pages/ApplicationsPage';
+import AllocationsPage from './pages/AllocationsPage';
 
 const items = [
   ['Dashboard', '/dashboard', LayoutDashboard], ['Hostels', '/hostels', Building2],
-  ['Rooms', '/rooms', BedDouble], ['Students', '/students', Users],
-  ['Applications', '/applications', ClipboardList], ['Payments', '/payments', CreditCard]
+  ['Rooms', '/rooms', BedDouble], ['Allocations', '/allocations', DoorOpen],
+  ['Students', '/students', Users], ['Applications', '/applications', ClipboardList],
+  ['Payments', '/payments', CreditCard]
 ] as const;
 
 function Dashboard() {
@@ -47,19 +49,20 @@ function Dashboard() {
         {admin ? (
           <>
             <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {[['Hostels', 'Manage accommodation blocks', '/hostels'], ['Rooms', 'Monitor available beds', '/rooms'], ['Students', 'View registered student records', '/students'], ['Applications', 'Review student requests', '/applications']].map(([title, desc, path]) => (
+              {[['Hostels', 'Manage accommodation blocks', '/hostels'], ['Rooms', 'Monitor available beds', '/rooms'], ['Students', 'View registered student records', '/students'], ['Applications', 'Review student requests', '/applications'], ['Allocations', 'Assign rooms and manage occupancy', '/allocations']].map(([title, desc, path]) => (
                 <Link to={path} key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200"><h2 className="font-semibold">{title}</h2><p className="mt-2 text-sm text-slate-500">{desc}</p></Link>
               ))}
             </div>
-            <p className="mt-8 rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900">Student registration, profile management and application review are now available.</p>
+            <p className="mt-8 rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900">Room allocation now checks live capacity and records each allocation transactionally.</p>
           </>
         ) : (
           <div className="mt-8 rounded-2xl border border-blue-100 bg-white p-6">
-            <h2 className="text-lg font-semibold">Student portal</h2><p className="mt-2 text-slate-600">Keep your student profile updated, browse accommodation and submit a hostel application.</p>
+            <h2 className="text-lg font-semibold">Student portal</h2><p className="mt-2 text-slate-600">Keep your student profile updated, browse accommodation, submit a hostel application and book an available room after approval.</p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link to="/profile" className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">Update my profile</Link>
               <Link to="/hostels" className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">Browse hostels</Link>
-              <Link to="/applications" className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white">My applications</Link>
+              <Link to="/applications" className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">My applications</Link>
+              <Link to="/allocations" className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white">Book a room</Link>
             </div>
           </div>
         )}
@@ -80,7 +83,7 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<Dashboard />} /><Route path="/account" element={<AccountPage />} />
         <Route path="/hostels" element={<HostelsPage />} /><Route path="/rooms" element={<RoomsPage />} />
-        <Route path="/applications" element={<ApplicationsPage />} />
+        <Route path="/applications" element={<ApplicationsPage />} /><Route path="/allocations" element={<AllocationsPage />} />
         <Route element={<ProtectedRoute roles={['student'] as UserRole[]} />}><Route path="/profile" element={<StudentProfilePage />} /></Route>
         <Route element={<ProtectedRoute roles={['admin', 'superadmin'] as UserRole[]} />}><Route path="/students" element={<StudentsPage />} /></Route>
         <Route element={<ProtectedRoute roles={['superadmin'] as UserRole[]} />}><Route path="/admin/users" element={<UsersPage />} /></Route>

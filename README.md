@@ -5,8 +5,8 @@ A university hostel allocation platform built with Node.js, Express, MySQL, Reac
 ## Roles and account data
 
 - **superadmin**: creates and manages administrative accounts and oversees the system.
-- **admin**: manages hostels, rooms and accommodation operations, including student applications.
-- **student**: maintains a student profile, browses active hostels and available room beds, and submits hostel applications.
+- **admin**: manages hostels, rooms and accommodation operations, including student applications and room allocations.
+- **student**: maintains a student profile, browses active hostels and available room beds, submits hostel applications and books a room after approval.
 
 All accounts are stored in \`users\` and reference \`roles.id\` through \`users.role_id\`. Student-specific details are stored in the one-to-one \`students\` profile table.
 
@@ -66,19 +66,30 @@ Students can view and update their own name, phone, course, study year and gende
 - \`PATCH /api/applications/:id/withdraw\` — a student can withdraw their own pending application.
 - \`PATCH /api/applications/:id/review\` — admin/superadmin approve or reject a pending application and optionally record review notes.
 
-The backend obtains the student ID from the authenticated account, never from the application request body. Hostel activation and gender accommodation policies are checked by the API. The application table uses a generated unique key to enforce one pending application per student even when requests arrive concurrently. Previous withdrawn, approved or rejected applications remain in the audit history.
+The backend obtains the student ID from the authenticated account, never from the application request body. Hostel activation and gender accommodation policies are checked by the API. A generated unique key enforces one pending application per student.
 
-For databases upgraded from the previous version, back up first and run migration \`database/migrations/002_student_profiles_and_applications.sql\` after migration 001. The migration first reports duplicate pending applications; resolve any duplicates before applying its unique index.
+## Room allocation and booking
 
-## Booking integrity
+A student with an approved application can book an available room from **My room allocation**. The student booking endpoint derives the student and allocating user IDs from the authenticated session and requires an \`Idempotency-Key\` header.
 
-The schema includes an idempotency record table and a unique generated column that prevents a student from holding more than one active allocation. See [docs/BOOKING_CONCURRENCY.md](docs/BOOKING_CONCURRENCY.md) for the transaction and room-row locking design for the later student booking endpoint. The documented design requires the idempotency record, capacity check and allocation insert to be handled in one transaction.
+- \`GET /api/allocations\` — students see their own allocation history; admins/superadmins see all allocations.
+- \`POST /api/allocations/book\` — student self-service booking with a required idempotency key.
+- \`POST /api/allocations\` — admin/superadmin assignment using an approved application.
+- \`PATCH /api/allocations/:id/end\` — admin/superadmin completes an active allocation and releases its capacity.
+
+Both booking paths lock the student, approved application and room within a MySQL transaction. The room lock is held across the capacity check and allocation insert, preventing over-allocation when multiple students try to claim the last bed. Idempotency keys replay the original booking response after a lost network response; a unique database key also prevents a student from holding multiple active allocations.
+
+See [docs/BOOKING_CONCURRENCY.md](docs/BOOKING_CONCURRENCY.md) for the locking sequence and the CI concurrency test.
+
+## Payment management
+
+Payment submission and verification are planned for Stage 5.
 
 ## Development sequence
 
 1. Authentication and user management. **Implemented.**
 2. Hostel and room management interfaces. **Implemented.**
 3. Student registration, profiles and applications. **Implemented.**
-4. Allocation and booking with capacity checks and idempotency.
+4. Room allocation and booking with capacity checks and idempotency. **Implemented.**
 5. Payment submission and verification.
 6. Dashboards and reports.
