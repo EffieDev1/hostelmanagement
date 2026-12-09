@@ -81,9 +81,17 @@ Both booking paths use `READ COMMITTED` transactions, lock the student's profile
 
 See [docs/BOOKING_CONCURRENCY.md](docs/BOOKING_CONCURRENCY.md) for the locking sequence and the CI concurrency test.
 
-## Payment management
+## Payment management and verification
 
-Payment submission and verification are planned for Stage 5.
+Administrators and superadmins can record payments received by bank transfer, mobile money, cash or another method. Staff-entered payments start as **pending** and must be verified or rejected after checking supporting evidence.
+
+- `GET /api/payments` — students see only their own payment records; administrators see the payment register. Optional status filter: `pending`, `verified` or `rejected`.
+- `POST /api/payments/manual` — admin/superadmin records a payment. An optional allocation must belong to the selected student.
+- `PATCH /api/payments/:id/status` — admin/superadmin verifies or rejects a pending manually entered payment.
+- `POST /api/payments/demo` — student starts a simulated payment for their own active allocation. The server sets the amount from `DEMO_PAYMENT_AMOUNT`; the student cannot choose the amount.
+- `GET /api/payments/:id/status` — student polls their own payment. In development, after the configured delay, polling processes a dummy callback and updates the demo payment to verified.
+
+The demo flow does not contact a payment provider, charge an account or transfer money. Set `DEMO_PAYMENT_ENABLED=true` only for local development. The backend forcibly disables it when `NODE_ENV=production`, even if the flag is mistakenly enabled. Configure `DEMO_PAYMENT_AMOUNT` and `DEMO_PAYMENT_CALLBACK_DELAY_SECONDS`. A unique database key prevents multiple pending demo payments for the same allocation. Do not use demo verification for real payments; production verification must use a trusted payment institution or staff reconciliation.
 
 ## Development sequence
 
@@ -91,5 +99,5 @@ Payment submission and verification are planned for Stage 5.
 2. Hostel and room management interfaces. **Implemented.**
 3. Student registration, profiles and applications. **Implemented.**
 4. Room allocation and booking with capacity checks and idempotency. **Implemented.**
-5. Payment submission and verification.
+5. Payment management and verification. **Implemented.**
 6. Dashboards and reports.
