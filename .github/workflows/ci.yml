@@ -35,3 +35,11 @@ jobs:
           DB_USER: root
           DB_PASSWORD: root
           DB_NAME: hostel_management
+      - name: Test dashboard and reporting aggregates
+        run: npm run test:dashboard-reports
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USER: root
+          DB_PASSWORD: root
+          DB_NAME: hostel_management
