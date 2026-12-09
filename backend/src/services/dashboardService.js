@@ -42,7 +42,7 @@ export async function getDashboardSummary({ role, userId, studentId }) {
         [studentId]
       ),
       pool.query(
-        `SELECT a.id, a.allocated_at, a.status, rm.room_number, h.name AS hostel_name
+        `SELECT a.id, a.allocated_at, a.status, rm.room_number, COALESCE(a.room_price, rm.price) AS room_price, h.name AS hostel_name
            FROM allocations a
            JOIN rooms rm ON rm.id = a.room_id
            JOIN hostels h ON h.id = rm.hostel_id
@@ -127,7 +127,12 @@ export async function getDashboardSummary({ role, userId, studentId }) {
               (SELECT COUNT(*) FROM rooms r WHERE r.hostel_id = h.id) AS roomCount,
               (SELECT COALESCE(SUM(r.capacity), 0) FROM rooms r WHERE r.hostel_id = h.id) AS totalBeds,
               (SELECT COUNT(*) FROM allocations a JOIN rooms r ON r.id = a.room_id
-                WHERE r.hostel_id = h.id AND a.status = 'active') AS occupiedBeds
+                WHERE r.hostel_id = h.id AND a.status = 'active') AS occupiedBeds,
+              (SELECT COALESCE(AVG(NULLIF(r.price, 0)), 0) FROM rooms r WHERE r.hostel_id = h.id) AS averageBedPrice,
+              (SELECT COALESCE(SUM(r.capacity * r.price), 0) FROM rooms r WHERE r.hostel_id = h.id) AS fullCapacityValue,
+              (SELECT COALESCE(SUM(COALESCE(a.room_price, r.price)), 0)
+                 FROM allocations a JOIN rooms r ON r.id = a.room_id
+                WHERE r.hostel_id = h.id AND a.status = 'active') AS allocatedBedValue
          FROM hostels h
         WHERE h.is_active = 1
         ORDER BY h.name ASC`
@@ -171,6 +176,9 @@ export async function getDashboardSummary({ role, userId, studentId }) {
         totalBeds,
         occupiedBeds,
         availableBeds: Math.max(0, totalBeds - occupiedBeds),
+        averageBedPrice: asNumber(row.averageBedPrice),
+        fullCapacityValue: asNumber(row.fullCapacityValue),
+        allocatedBedValue: asNumber(row.allocatedBedValue),
         occupancyRate: totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 10000) / 100 : 0
       };
     })
@@ -183,7 +191,12 @@ export async function getOccupancyReport() {
             (SELECT COUNT(*) FROM rooms r WHERE r.hostel_id = h.id) AS room_count,
             (SELECT COALESCE(SUM(r.capacity), 0) FROM rooms r WHERE r.hostel_id = h.id) AS total_beds,
             (SELECT COUNT(*) FROM allocations a JOIN rooms r ON r.id = a.room_id
-              WHERE r.hostel_id = h.id AND a.status = 'active') AS occupied_beds
+              WHERE r.hostel_id = h.id AND a.status = 'active') AS occupied_beds,
+            (SELECT COALESCE(AVG(NULLIF(r.price, 0)), 0) FROM rooms r WHERE r.hostel_id = h.id) AS average_bed_price,
+            (SELECT COALESCE(SUM(r.capacity * r.price), 0) FROM rooms r WHERE r.hostel_id = h.id) AS full_capacity_value,
+            (SELECT COALESCE(SUM(COALESCE(a.room_price, r.price)), 0)
+               FROM allocations a JOIN rooms r ON r.id = a.room_id
+              WHERE r.hostel_id = h.id AND a.status = 'active') AS allocated_bed_value
        FROM hostels h
       WHERE h.is_active = 1
       ORDER BY h.name ASC`
@@ -197,6 +210,9 @@ export async function getOccupancyReport() {
       total_beds: totalBeds,
       occupied_beds: occupiedBeds,
       available_beds: Math.max(0, totalBeds - occupiedBeds),
+      average_bed_price: asNumber(row.average_bed_price),
+      full_capacity_value: asNumber(row.full_capacity_value),
+      allocated_bed_value: asNumber(row.allocated_bed_value),
       occupancy_rate: totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 10000) / 100 : 0
     };
   });
