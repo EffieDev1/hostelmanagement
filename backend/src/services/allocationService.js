@@ -55,15 +55,23 @@ async function prepareAllocation(connection, { studentId, roomId, allocatedBy, a
 
   // Every allocation path locks the same room row before checking occupancy.
   const [rooms] = await connection.query(
-    'SELECT rm.id, rm.hostel_id, rm.room_number, rm.capacity, rm.status, h.name AS hostel_name, h.is_active AS hostel_active, h.gender_policy FROM rooms rm JOIN hostels h ON h.id = rm.hostel_id WHERE rm.id = ? FOR UPDATE',
+    'SELECT id, hostel_id, room_number, capacity, status FROM rooms WHERE id = ? FOR UPDATE',
     [roomId]
   );
   const room = rooms[0];
   if (!room) return { status: 404, body: { message: 'Room not found' } };
-  if (!room.hostel_active) return { status: 409, body: { message: 'The hostel is inactive and cannot receive allocations' } };
+
+  // Read hostel policy separately. Avoid a joined locking read that can acquire
+  // room and hostel locks in an optimizer-dependent order under high concurrency.
+  const [hostels] = await connection.query(
+    'SELECT id, name, is_active, gender_policy FROM hostels WHERE id = ?',
+    [room.hostel_id]
+  );
+  const hostel = hostels[0];
+  if (!hostel || !hostel.is_active) return { status: 409, body: { message: 'The hostel is inactive and cannot receive allocations' } };
   if (room.status !== 'available') return { status: 409, body: { message: 'This room is not available for allocation' } };
 
-  if (room.gender_policy !== 'mixed' && room.gender_policy !== student.gender) {
+  if (hostel.gender_policy !== 'mixed' && hostel.gender_policy !== student.gender) {
     return { status: 403, body: { message: 'This room does not match the hostel accommodation policy on your student profile' } };
   }
   if (application.preferred_hostel_id !== null && Number(application.preferred_hostel_id) !== Number(room.hostel_id)) {
@@ -104,7 +112,7 @@ async function prepareAllocation(connection, { studentId, roomId, allocatedBy, a
       student_id: Number(studentId),
       room_id: Number(room.id),
       room_number: room.room_number,
-      hostel_name: room.hostel_name,
+      hostel_name: hostel.name,
       status: 'active'
     }
   };
