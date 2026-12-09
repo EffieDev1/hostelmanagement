@@ -124,14 +124,12 @@ export async function getDashboardSummary({ role, userId, studentId }) {
     ),
     pool.query(
       `SELECT h.id, h.name, h.code,
-              COUNT(DISTINCT r.id) AS roomCount,
-              COALESCE(SUM(r.capacity), 0) AS totalBeds,
-              COUNT(a.id) AS occupiedBeds
+              (SELECT COUNT(*) FROM rooms r WHERE r.hostel_id = h.id) AS roomCount,
+              (SELECT COALESCE(SUM(r.capacity), 0) FROM rooms r WHERE r.hostel_id = h.id) AS totalBeds,
+              (SELECT COUNT(*) FROM allocations a JOIN rooms r ON r.id = a.room_id
+                WHERE r.hostel_id = h.id AND a.status = 'active') AS occupiedBeds
          FROM hostels h
-         LEFT JOIN rooms r ON r.hostel_id = h.id
-         LEFT JOIN allocations a ON a.room_id = r.id AND a.status = 'active'
         WHERE h.is_active = 1
-        GROUP BY h.id, h.name, h.code
         ORDER BY h.name ASC`
     )
   ]);
@@ -182,14 +180,12 @@ export async function getDashboardSummary({ role, userId, studentId }) {
 export async function getOccupancyReport() {
   const [rows] = await pool.query(
     `SELECT h.id, h.name AS hostel_name, h.code,
-            COUNT(DISTINCT r.id) AS room_count,
-            COALESCE(SUM(r.capacity), 0) AS total_beds,
-            COUNT(a.id) AS occupied_beds
+            (SELECT COUNT(*) FROM rooms r WHERE r.hostel_id = h.id) AS room_count,
+            (SELECT COALESCE(SUM(r.capacity), 0) FROM rooms r WHERE r.hostel_id = h.id) AS total_beds,
+            (SELECT COUNT(*) FROM allocations a JOIN rooms r ON r.id = a.room_id
+              WHERE r.hostel_id = h.id AND a.status = 'active') AS occupied_beds
        FROM hostels h
-       LEFT JOIN rooms r ON r.hostel_id = h.id
-       LEFT JOIN allocations a ON a.room_id = r.id AND a.status = 'active'
       WHERE h.is_active = 1
-      GROUP BY h.id, h.name, h.code
       ORDER BY h.name ASC`
   );
   return rows.map(row => {
