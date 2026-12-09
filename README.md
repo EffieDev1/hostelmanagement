@@ -20,7 +20,7 @@ All accounts are stored in \`users\` and reference \`roles.id\` through \`users.
 
 Use Node.js 20.19+ and MySQL 8.
 
-1. Create a MySQL database by importing \`database/schema.sql\`. For an older database created from the original scaffold, back it up and run migrations in order: \`001_roles_and_auth_sessions.sql\`, then \`002_student_profiles_and_applications.sql\`.
+1. Create a MySQL database by importing \`database/schema.sql\`. For an older database created from the original scaffold, back it up and run migrations in order: \`001_roles_and_auth_sessions.sql\`, \`002_student_profiles_and_applications.sql\`, \`003_payment_management_and_demo_callbacks.sql\`, then \`004_room_pricing_and_allocation_price_snapshots.sql\`.
 2. Copy \`backend/.env.example\` to \`backend/.env\`. Set database details, a unique JWT access secret of at least 32 random characters, and the initial superadmin credentials. Never commit the real \`.env\` file.
 3. Copy \`frontend/.env.example\` to \`frontend/.env\` and set \`VITE_API_URL\`.
 4. From the repository root run \`npm install\`.
@@ -53,7 +53,7 @@ Authenticated users can view active hostels and rooms with available beds. Admin
 - \`GET /api/rooms\`, \`GET /api/rooms/:id\`
 - \`POST /api/rooms\`, \`PUT /api/rooms/:id\`, \`PATCH /api/rooms/:id/status\`, \`DELETE /api/rooms/:id\`
 
-Room availability is derived from active allocations, not a manually maintained counter. Capacity cannot be reduced below current occupancy. Rooms with allocation history are retained to preserve accommodation records; they can be marked for maintenance instead.
+Each room has its own **price per bed/student** in KES and a bed capacity (for example, a two-bed or four-bed room). Occupancy is the count of active allocations; beds are not stored as separate room records. Administrators must set a positive price with at most two decimal places. The backend rejects zero, negative, malformed and out-of-range prices, and students only see rooms with a configured price. Room availability is derived from active allocations, not a manually maintained counter. Capacity cannot be reduced below current occupancy. Rooms with allocation history are retained; they can be marked for maintenance instead. When a student is allocated, the current room price is saved on that allocation so later room price changes do not change an existing student's rate.
 
 ## Student profiles and applications
 
@@ -88,17 +88,17 @@ Administrators and superadmins can record payments received by bank transfer, mo
 - `GET /api/payments` — students see only their own payment records; administrators see the payment register. Optional status filter: `pending`, `verified` or `rejected`.
 - `POST /api/payments/manual` — admin/superadmin records a payment. An optional allocation must belong to the selected student.
 - `PATCH /api/payments/:id/status` — admin/superadmin verifies or rejects a pending manually entered payment.
-- `POST /api/payments/demo` — student starts a simulated payment for their own active allocation. The server sets the amount from `DEMO_PAYMENT_AMOUNT`; the student cannot choose the amount.
+- `POST /api/payments/demo` — student starts a simulated payment for their own active allocation. The server calculates the amount from the room-price snapshot saved on the student's allocation; the student cannot submit or change the amount.
 - `GET /api/payments/:id/status` — student polls their own payment. In development, after the configured delay, polling processes a dummy callback and updates the demo payment to verified.
 
-The demo flow does not contact a payment provider, charge an account or transfer money. Set `DEMO_PAYMENT_ENABLED=true` only for local development. The backend forcibly disables it when `NODE_ENV=production`, even if the flag is mistakenly enabled. Configure `DEMO_PAYMENT_AMOUNT` and `DEMO_PAYMENT_CALLBACK_DELAY_SECONDS`. A unique database key prevents multiple pending demo payments for the same allocation. Do not use demo verification for real payments; production verification must use a trusted payment institution or staff reconciliation.
+The demo flow does not contact a payment provider, charge an account or transfer money. Set `DEMO_PAYMENT_ENABLED=true` only for local development. The backend forcibly disables it when `NODE_ENV=production`, even if the flag is mistakenly enabled. Configure `DEMO_PAYMENT_CALLBACK_DELAY_SECONDS`. The demo payment amount comes from the allocated room's saved price, not a global environment value. A unique database key prevents multiple pending demo payments for the same allocation. Do not use demo verification for real payments; production verification must use a trusted payment institution or staff reconciliation.
 
 
 ## Dashboards and reporting
 
 - `GET /api/dashboard/summary` — role-aware live dashboard. Students receive only their own application, allocation and payment statistics. Administrators and superadmins receive student totals, active hostel/room capacity, current occupancy, application queue counts, payment totals, recent payments and a recent monthly payment trend.
 - `GET /api/dashboard/reports` — admin/superadmin-only payment and application report. Supports `from` and `to` query parameters in `YYYY-MM-DD` format (defaults to the current month; maximum range is 366 days).
-- `GET /api/dashboard/reports/occupancy` — admin/superadmin-only current occupancy by active hostel, with room count, total beds, occupied beds, available beds and occupancy percentage.
+- `GET /api/dashboard/reports/occupancy` — admin/superadmin-only current occupancy by active hostel, with room count, total beds, occupied beds, available beds, occupancy percentage, average bed price, full-capacity rate value and allocated-bed rate value. These pricing values are estimates based on configured per-bed rates, not evidence of payments received.
 
 The reporting page includes date filters and CSV export. Historical payment/application activity is grouped by record creation date. Hostel occupancy is explicitly a current snapshot; it is not presented as historical occupancy. Student dashboard queries are scoped to the authenticated student's own profile and do not return institution-wide statistics.
 
