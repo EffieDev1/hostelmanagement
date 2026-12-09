@@ -13,7 +13,7 @@ const roomSelect=`SELECT rm.id,rm.hostel_id,rm.room_number,rm.floor,rm.capacity,
 router.get('/',async(req,res,next)=>{
  try{
   const conditions=[];const params=[];
-  if(req.user.role==='student')conditions.push('h.is_active=1');
+  if(req.user.role==='student')conditions.push('h.is_active=1',"rm.status='available'","rm.capacity>COALESCE(occupied.occupied,0)");
   if(req.query.hostel_id){conditions.push('rm.hostel_id=?');params.push(req.query.hostel_id);}
   if(req.query.status&&['available','maintenance'].includes(req.query.status)){conditions.push('rm.status=?');params.push(req.query.status);}
   if(req.query.available_only==='true')conditions.push("rm.status='available' AND rm.capacity>COALESCE(occupied.occupied,0)");
@@ -25,7 +25,7 @@ router.get('/',async(req,res,next)=>{
 
 router.get('/:id',async(req,res,next)=>{
  try{
-  const studentFilter=req.user.role==='student'?' AND h.is_active=1':'';
+  const studentFilter=req.user.role==='student'?" AND h.is_active=1 AND rm.status='available' AND rm.capacity>COALESCE(occupied.occupied,0)":'';
   const [rows]=await pool.query(`${roomSelect} WHERE rm.id=?${studentFilter} LIMIT 1`,[req.params.id]);
   if(!rows[0])return res.status(404).json({message:'Room not found'});
   res.json(rows[0]);
@@ -53,6 +53,7 @@ router.put('/:id',managementRoles,async(req,res,next)=>{
   await connection.beginTransaction();
   const [[room]]=await connection.query('SELECT * FROM rooms WHERE id=? FOR UPDATE',[req.params.id]);
   if(!room){await connection.rollback();return res.status(404).json({message:'Room not found'});}
+  if(Number(hostel_id)!==Number(room.hostel_id)){await connection.rollback();return res.status(409).json({message:'A room cannot be moved to a different hostel. Create a new room to preserve allocation history.'});}
   const [[occupied]]=await connection.query("SELECT COUNT(*) AS total FROM allocations WHERE room_id=? AND status='active'",[room.id]);
   if(numericCapacity<occupied.total){await connection.rollback();return res.status(409).json({message:`Capacity cannot be lower than the ${occupied.total} current occupants`});}
   const [[hostel]]=await connection.query('SELECT id,is_active FROM hostels WHERE id=?',[hostel_id]);
@@ -67,8 +68,9 @@ router.patch('/:id/status',managementRoles,async(req,res,next)=>{
  try{
   const {status}=req.body||{};if(!['available','maintenance'].includes(status))return res.status(400).json({message:'Invalid room status'});
   await connection.beginTransaction();
-  const [[room]]=await connection.query('SELECT id FROM rooms WHERE id=? FOR UPDATE',[req.params.id]);
+  const [[room]]=await connection.query('SELECT rm.id,h.is_active AS hostel_active FROM rooms rm JOIN hostels h ON h.id=rm.hostel_id WHERE rm.id=? FOR UPDATE',[req.params.id]);
   if(!room){await connection.rollback();return res.status(404).json({message:'Room not found'});}
+  if(status==='available'&&!room.hostel_active){await connection.rollback();return res.status(409).json({message:'Activate the hostel before making its rooms available.'});}
   if(status==='maintenance'){const [[occupied]]=await connection.query("SELECT COUNT(*) AS total FROM allocations WHERE room_id=? AND status='active'",[room.id]);if(occupied.total>0){await connection.rollback();return res.status(409).json({message:'A room with current occupants cannot be marked for maintenance'});}}
   await connection.query('UPDATE rooms SET status=? WHERE id=?',[status,room.id]);await connection.commit();res.json({success:true,message:'Room status updated'});
  }catch(error){await connection.rollback();next(error);}finally{connection.release();}
