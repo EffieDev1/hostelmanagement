@@ -69,7 +69,9 @@ async function prepareAllocation(connection, { studentId, roomId, allocatedBy, a
   );
   const hostel = hostels[0];
   if (!hostel || !hostel.is_active) return { status: 409, body: { message: 'The hostel is inactive and cannot receive allocations' } };
-  if (room.status !== 'available') return { status: 409, body: { message: 'This room is not available for allocation' } };\n  const roomPrice = Number(room.price);\n  if (!Number.isFinite(roomPrice) || roomPrice <= 0) return { status: 409, body: { message: 'The room must have a valid price configured before it can be allocated' } };
+  if (room.status !== 'available') return { status: 409, body: { message: 'This room is not available for allocation' } };
+  const roomPrice = Number(room.price);
+  if (!Number.isFinite(roomPrice) || roomPrice <= 0) return { status: 409, body: { message: 'The room must have a valid price configured before it can be allocated' } };
 
   if (hostel.gender_policy !== 'mixed' && hostel.gender_policy !== student.gender) {
     return { status: 403, body: { message: 'This room does not match the hostel accommodation policy on your student profile' } };
