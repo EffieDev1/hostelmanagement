@@ -12,6 +12,7 @@ import StudentsPage from './pages/StudentsPage';
 import StudentProfilePage from './pages/StudentProfilePage';
 import ApplicationsPage from './pages/ApplicationsPage';
 import AllocationsPage from './pages/AllocationsPage';
+import PaymentsPage from './pages/PaymentsPage';
 
 const items = [
   ['Dashboard', '/dashboard', LayoutDashboard], ['Hostels', '/hostels', Building2],
@@ -49,7 +50,7 @@ function Dashboard() {
         {admin ? (
           <>
             <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {[['Hostels', 'Manage accommodation blocks', '/hostels'], ['Rooms', 'Monitor available beds', '/rooms'], ['Students', 'View registered student records', '/students'], ['Applications', 'Review student requests', '/applications'], ['Allocations', 'Assign rooms and manage occupancy', '/allocations']].map(([title, desc, path]) => (
+              {[['Hostels', 'Manage accommodation blocks', '/hostels'], ['Rooms', 'Monitor available beds', '/rooms'], ['Students', 'View registered student records', '/students'], ['Applications', 'Review student requests', '/applications'], ['Allocations', 'Assign rooms and manage occupancy', '/allocations'], ['Payments', 'Record and verify student payments', '/payments']].map(([title, desc, path]) => (
                 <Link to={path} key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200"><h2 className="font-semibold">{title}</h2><p className="mt-2 text-sm text-slate-500">{desc}</p></Link>
               ))}
             </div>
@@ -63,6 +64,7 @@ function Dashboard() {
               <Link to="/hostels" className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">Browse hostels</Link>
               <Link to="/applications" className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">My applications</Link>
               <Link to="/allocations" className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white">Book a room</Link>
+              <Link to="/payments" className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">View payments</Link>
             </div>
           </div>
         )}
@@ -87,7 +89,7 @@ export default function App() {
         <Route element={<ProtectedRoute roles={['student'] as UserRole[]} />}><Route path="/profile" element={<StudentProfilePage />} /></Route>
         <Route element={<ProtectedRoute roles={['admin', 'superadmin'] as UserRole[]} />}><Route path="/students" element={<StudentsPage />} /></Route>
         <Route element={<ProtectedRoute roles={['superadmin'] as UserRole[]} />}><Route path="/admin/users" element={<UsersPage />} /></Route>
-        <Route path="/payments" element={<div className="p-8">Payment management will be implemented in Stage 5.</div>} />
+        <Route path="/payments" element={<PaymentsPage />} />
       </Route>
       <Route path="*" element={<HomeRedirect />} />
     </Routes>
