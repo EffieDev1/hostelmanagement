@@ -5,7 +5,7 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 type Trend = { month:string; payments:number; verifiedAmount:number; pendingAmount:number };
-type Hostel = { id:number; name:string; code:string; roomCount:number; totalBeds:number; occupiedBeds:number; availableBeds:number; occupancyRate:number };
+type Hostel = { id:number; name:string; code:string; roomCount:number; totalBeds:number; occupiedBeds:number; availableBeds:number; averageBedPrice:number; fullCapacityValue:number; allocatedBedValue:number; occupancyRate:number };
 type AdminSummary = {
  role:'admin'; students:number; hostels:number; rooms:number; totalBeds:number; occupiedBeds:number; availableBeds:number;
  occupancyRate:number; activeAllocations:number;
@@ -18,7 +18,7 @@ type StudentSummary = {
  role:'student'; applications:{total:number;pending:number;approved:number;rejected:number};
  allocations:{total:number;active:number};
  payments:{total:number;pending:number;verified:number;rejected:number;verifiedAmount:number;pendingAmount:number};
- activeAllocation:{id:number;allocated_at:string;status:string;room_number:string;hostel_name:string}|null;
+ activeAllocation:{id:number;allocated_at:string;status:string;room_number:string;hostel_name:string;room_price:number}|null;
 };
 type Summary = AdminSummary|StudentSummary;
 
@@ -50,7 +50,7 @@ export default function DashboardPage(){
     <Metric label="Pending payments" value={summary.payments.pending} description={money(summary.payments.pendingAmount)+' awaiting verification'} icon={Activity}/>
    </section>
    <section className="mt-6 grid gap-5 lg:grid-cols-2">
-    <article className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-lg font-bold">My room</h2>{summary.activeAllocation?<><p className="mt-3 text-2xl font-bold">{summary.activeAllocation.hostel_name}</p><p className="mt-1 text-slate-600">Room {summary.activeAllocation.room_number}</p><p className="mt-3 text-xs text-slate-400">Allocated {dateLabel(summary.activeAllocation.allocated_at)}</p></>:<p className="mt-3 text-sm text-slate-500">You do not have an active room allocation yet.</p>}<Link to="/allocations" className="mt-5 inline-flex rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white">View room allocation</Link></article>
+    <article className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-lg font-bold">My room</h2>{summary.activeAllocation?<><p className="mt-3 text-2xl font-bold">{summary.activeAllocation.hostel_name}</p><p className="mt-1 text-slate-600">Room {summary.activeAllocation.room_number}</p><p className="mt-3 text-sm font-semibold text-slate-700">Room price per bed: KES {money(summary.activeAllocation.room_price)}</p><p className="mt-3 text-xs text-slate-400">Allocated {dateLabel(summary.activeAllocation.allocated_at)}</p></>:<p className="mt-3 text-sm text-slate-500">You do not have an active room allocation yet.</p>}<Link to="/allocations" className="mt-5 inline-flex rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white">View room allocation</Link></article>
     <article className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-lg font-bold">Application and payment status</h2><div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Approved applications</p><p className="mt-1 text-xl font-bold">{summary.applications.approved}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Rejected applications</p><p className="mt-1 text-xl font-bold">{summary.applications.rejected}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Verified payment total</p><p className="mt-1 text-lg font-bold">{money(summary.payments.verifiedAmount)}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Pending payment amount</p><p className="mt-1 text-lg font-bold">{money(summary.payments.pendingAmount)}</p></div></div><div className="mt-5 flex flex-wrap gap-2"><Link to="/applications" className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">My applications</Link><Link to="/payments" className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">My payments</Link></div></article>
    </section>
   </>:<>
