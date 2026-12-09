@@ -14,7 +14,7 @@ The student booking endpoint is \`POST /api/allocations/book\`. It requires an a
 
 The room-row lock handles the 20-students/one-bed-left race: only one transaction can perform the capacity check and allocation at a time for that room. Other transactions see the committed allocation count and receive a room-full response. Idempotency alone is not a capacity lock; both protections are required.
 
-Administrative allocation uses the same student/application/room locking and capacity checks. Ending an allocation also locks the room before changing its status so booking and release operations follow a consistent room lock order.
+Administrative allocation uses the same student lock, approved-application check, room lock and capacity checks. Ending an allocation also locks the room before changing its status so booking and release operations follow a consistent room lock order.
 
 ## Database constraints
 

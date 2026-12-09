@@ -77,7 +77,7 @@ A student with an approved application can book an available room from **My room
 - \`POST /api/allocations\` — admin/superadmin assignment using an approved application.
 - \`PATCH /api/allocations/:id/end\` — admin/superadmin completes an active allocation and releases its capacity.
 
-Both booking paths lock the student, approved application and room within a MySQL transaction. The room lock is held across the capacity check and allocation insert, preventing over-allocation when multiple students try to claim the last bed. Idempotency keys replay the original booking response after a lost network response; a unique database key also prevents a student from holding multiple active allocations.
+Both booking paths use `READ COMMITTED` transactions, lock the student's profile row, verify an approved application, and lock the room before checking capacity. The room lock is held across the capacity check and allocation insert, preventing over-allocation when multiple students try to claim the last bed. Idempotency keys replay the original booking response after a lost network response; a unique database key also prevents a student from holding multiple active allocations.
 
 See [docs/BOOKING_CONCURRENCY.md](docs/BOOKING_CONCURRENCY.md) for the locking sequence and the CI concurrency test.
 
