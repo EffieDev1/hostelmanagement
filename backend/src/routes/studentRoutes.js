@@ -1,1 +1,6 @@
-import {Router} from 'express';import pool from '../config/db.js';import {allowRoles} from '../middleware/roleMiddleware.js';const r=Router();r.get('/',allowRoles('admin','accommodation_officer'),async(req,res,next)=>{try{const [rows]=await pool.query('SELECT * FROM students ORDER BY full_name');res.json(rows);}catch(e){next(e);}});r.post('/',allowRoles('admin','accommodation_officer'),async(req,res,next)=>{try{const {user_id,admission_number,full_name,email,phone,course,study_year,gender}=req.body;const [x]=await pool.query('INSERT INTO students(user_id,admission_number,full_name,email,phone,course,study_year,gender) VALUES(?,?,?,?,?,?,?,?)',[user_id,admission_number,full_name,email,phone||null,course||null,study_year||null,gender||'unspecified']);res.status(201).json({id:x.insertId});}catch(e){next(e);}});export default r;
+import {Router} from 'express';
+import pool from '../config/db.js';
+import {allowRoles} from '../middleware/roleMiddleware.js';
+const router=Router();
+router.get('/',allowRoles('superadmin','admin'),async(req,res,next)=>{try{const [rows]=await pool.query('SELECT s.id,s.admission_number,s.course,s.study_year,s.gender,s.created_at,u.id user_id,u.full_name,u.email,u.phone,u.is_active FROM students s JOIN users u ON u.id=s.user_id ORDER BY u.full_name');res.json(rows);}catch(error){next(error);}});
+export default router;
